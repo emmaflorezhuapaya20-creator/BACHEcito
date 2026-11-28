@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile and preferences of an authenticated BACHE citizen or admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "publicName": { "type": "boolean" },
+        "avatar": { "type": "string", "maxLength": 250000 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "city", "district", "publicName", "role", "createdAt", "updatedAt"]
+    },
+    "PublicDirectoryEntry": {
+      "title": "PublicDirectoryEntry",
+      "description": "Non-PII citizen counter entry used for ecosystem district and participant counts.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "district", "visibility", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Geolocated urban infrastructure damage report and crowdfunding goal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["bache", "ciclovia", "rampa", "vereda"] },
+        "street": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "urgency": { "type": "string", "enum": ["Baja", "Media", "Alta"] },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "photo": { "type": "string", "minLength": 1, "maxLength": 250000 },
+        "photos": { "type": "array", "description": "Up to 3 compressed images or asset paths." },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporter": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "publicName": { "type": "boolean" },
+        "goal": { "type": "number" },
+        "raised": { "type": "number" },
+        "size": { "type": "string", "enum": ["Pequeño", "Mediano", "Grande"] },
+        "distanceKm": { "type": "number" },
+        "robotCode": { "type": "string", "minLength": 5, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["Recibido", "En validación", "Campaña abierta", "En evaluación técnica", "En ejecución", "Resuelto"] },
+        "demo": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "street", "district", "city", "description", "urgency", "lat", "lng", "photo", "photos", "ownerId", "reporter", "publicName", "goal", "raised", "status", "demo", "visibility", "createdAt", "updatedAt"]
+    },
+    "Donation": {
+      "title": "Donation",
+      "description": "Simulated or verified citizen contribution towards a specific urban repair report.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "cardLast4": { "type": "string", "minLength": 4, "maxLength": 4 },
+        "paymentMethod": { "type": "string", "enum": ["Tarjeta", "Yape", "Plin", "PagoEfectivo"] },
+        "reference": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reportId", "amount", "userId", "userName", "cardLast4", "reference", "createdAt"]
+    },
+    "Dispatch": {
+      "title": "Dispatch",
+      "description": "Scheduled 3-minute BACHECITO verification dispatch, email delivery record, and route telemetry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "robotCode": { "type": "string", "minLength": 5, "maxLength": 32 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "userEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "damageType": { "type": "string", "enum": ["bache", "ciclovia", "rampa", "vereda"] },
+        "street": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "originLat": { "type": "number" },
+        "originLng": { "type": "number" },
+        "destLat": { "type": "number" },
+        "destLng": { "type": "number" },
+        "distanceKm": { "type": "number" },
+        "etaMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["programado", "enviado"] },
+        "emailDelivery": { "type": "string", "enum": ["pendiente", "smtp_enviado", "bandeja_bache"] },
+        "emailSubject": { "type": "string", "minLength": 5, "maxLength": 180 },
+        "emailBody": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "scheduledSendAtMs": { "type": "number" },
+        "sentAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "reportId", "userId", "userName", "userEmail", "damageType",
+        "street", "district", "originLat", "originLng", "destLat", "destLng",
+        "distanceKm", "etaMinutes", "status", "emailDelivery", "emailSubject",
+        "emailBody", "scheduledSendAtMs", "sentAtMs", "createdAt", "updatedAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User or admin notification for report updates, BACHECITO dispatches, and contributions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "reportId": { "type": "string", "maxLength": 64 },
+        "read": { "type": "boolean" },
+        "readBy": { "type": "array" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientId", "title", "body", "reportId", "read", "readBy", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ActivityEvent": {
+      "title": "ActivityEvent",
+      "description": "Audit and live activity feed event visible to platform administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["report", "donation", "status", "user", "login", "profile", "reset", "dispatch", "email"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "text", "userName", "userId", "createdAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted admin grant document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private citizen and admin profiles keyed by Firebase Auth UID."
+    },
+    "/publicDirectory/{userId}": {
+      "schema": { "$ref": "#/entities/PublicDirectoryEntry" },
+      "description": "Non-PII directory of active BACHE participants for live metrics."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Public civic infrastructure damage reports in Lima Metropolitana."
+    },
+    "/donations/{donationId}": {
+      "schema": { "$ref": "#/entities/Donation" },
+      "description": "Contribution records associated with reports and donor UIDs."
+    },
+    "/dispatches/{dispatchId}": {
+      "schema": { "$ref": "#/entities/Dispatch" },
+      "description": "BACHECITO 3-minute verification email dispatches and route metadata."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Real-time notifications addressed to individual UIDs or admins."
+    },
+    "/activity/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityEvent" },
+      "description": "Live operational log displayed in the administration console."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Authoritative admin role documents."
+    }
+  }
+}

@@ -1,0 +1,405 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAppAdminPasswordAccount() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email in [
+          'emma.bache@gmail.com',
+          'mia.bache@gmail.com',
+          'carolina.bache@gmail.com',
+          'michaela.bache@gmail.com'
+        ];
+    }
+
+    function isVerified() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        isAppAdminPasswordAccount()
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAppAdminPasswordAccount() || (
+        isSignedIn() && request.auth.token.email_verified == true &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ---------- Entity Validators ----------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'city', 'district', 'publicName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'city', 'district', 'publicName', 'avatar', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 80
+        && data.publicName is bool
+        && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 250000))
+        && data.role is string && data.role in ['user', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicDirectory(data, userId) {
+      return data.keys().hasAll(['uid', 'district', 'visibility', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'district', 'visibility', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 80
+        && data.visibility == 'public'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data, reportId) {
+      return data.keys().hasAll([
+          'id', 'type', 'street', 'district', 'city', 'description', 'urgency',
+          'lat', 'lng', 'photo', 'photos', 'ownerId', 'reporter', 'publicName',
+          'goal', 'raised', 'status', 'demo', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'street', 'district', 'city', 'description', 'urgency',
+          'lat', 'lng', 'photo', 'photos', 'ownerId', 'reporter', 'publicName',
+          'goal', 'raised', 'size', 'distanceKm', 'robotCode', 'status', 'demo',
+          'visibility', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == reportId
+        && data.type in ['bache', 'ciclovia', 'rampa', 'vereda']
+        && data.street is string && data.street.size() >= 3 && data.street.size() <= 140
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 80
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 1000
+        && data.urgency in ['Baja', 'Media', 'Alta']
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.photo is string && data.photo.size() >= 1 && data.photo.size() <= 250000
+        && data.photos is list && data.photos.size() >= 1 && data.photos.size() <= 3
+        && data.photos[0] is string && data.photos[0].size() >= 1 && data.photos[0].size() <= 250000
+        && (data.photos.size() < 2 || (data.photos[1] is string && data.photos[1].size() >= 1 && data.photos[1].size() <= 250000))
+        && (data.photos.size() < 3 || (data.photos[2] is string && data.photos[2].size() >= 1 && data.photos[2].size() <= 250000))
+        && isValidId(data.ownerId)
+        && data.reporter is string && data.reporter.size() >= 2 && data.reporter.size() <= 80
+        && data.publicName is bool
+        && data.goal is number && data.goal >= 100 && data.goal <= 50000
+        && data.raised is number && data.raised >= 0 && data.raised <= data.goal
+        && (!('size' in data) || data.size in ['Pequeño', 'Mediano', 'Grande'])
+        && (!('distanceKm' in data) || (data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 2000))
+        && (!('robotCode' in data) || (data.robotCode is string && data.robotCode.size() >= 5 && data.robotCode.size() <= 32))
+        && data.status in ['Recibido', 'En validación', 'Campaña abierta', 'En evaluación técnica', 'En ejecución', 'Resuelto']
+        && data.demo is bool
+        && data.visibility == 'public'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDonation(data, donationId) {
+      return data.keys().hasAll(['id', 'reportId', 'amount', 'userId', 'userName', 'cardLast4', 'reference', 'createdAt'])
+        && data.keys().hasOnly(['id', 'reportId', 'amount', 'userId', 'userName', 'cardLast4', 'paymentMethod', 'reference', 'createdAt'])
+        && isValidId(data.id)
+        && data.id == donationId
+        && isValidId(data.reportId)
+        && data.amount is number && data.amount >= 1 && data.amount <= 50000
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+        && data.cardLast4 is string && data.cardLast4.size() == 4
+        && (!('paymentMethod' in data) || data.paymentMethod in ['Tarjeta', 'Yape', 'Plin', 'PagoEfectivo'])
+        && data.reference is string && data.reference.size() >= 4 && data.reference.size() <= 32
+        && data.createdAt == request.time;
+    }
+
+    function isValidDispatch(data, dispatchId) {
+      return data.keys().hasAll([
+          'id', 'reportId', 'userId', 'userName', 'userEmail', 'damageType',
+          'street', 'district', 'originLat', 'originLng', 'destLat', 'destLng',
+          'distanceKm', 'etaMinutes', 'status', 'emailDelivery', 'emailSubject',
+          'emailBody', 'scheduledSendAtMs', 'sentAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'reportId', 'robotCode', 'userId', 'userName', 'userEmail', 'damageType',
+          'street', 'district', 'originLat', 'originLng', 'destLat', 'destLng',
+          'distanceKm', 'etaMinutes', 'status', 'emailDelivery', 'emailSubject',
+          'emailBody', 'scheduledSendAtMs', 'sentAtMs', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == dispatchId
+        && isValidId(data.reportId)
+        && (!('robotCode' in data) || (data.robotCode is string && data.robotCode.size() >= 5 && data.robotCode.size() <= 32))
+        && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 160
+        && data.damageType in ['bache', 'ciclovia', 'rampa', 'vereda']
+        && data.street is string && data.street.size() >= 3 && data.street.size() <= 140
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 80
+        && data.originLat is number && data.originLat >= -90 && data.originLat <= 90
+        && data.originLng is number && data.originLng >= -180 && data.originLng <= 180
+        && data.destLat is number && data.destLat >= -90 && data.destLat <= 90
+        && data.destLng is number && data.destLng >= -180 && data.destLng <= 180
+        && data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 2000
+        && data.etaMinutes is number && data.etaMinutes >= 1 && data.etaMinutes <= 240
+        && data.status in ['programado', 'enviado']
+        && data.emailDelivery in ['pendiente', 'smtp_enviado', 'bandeja_bache']
+        && data.emailSubject is string && data.emailSubject.size() >= 5 && data.emailSubject.size() <= 180
+        && data.emailBody is string && data.emailBody.size() >= 10 && data.emailBody.size() <= 800
+        && data.scheduledSendAtMs is number && data.scheduledSendAtMs > 0
+        && data.sentAtMs is number && data.sentAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data, notificationId) {
+      return data.keys().hasAll(['id', 'recipientId', 'title', 'body', 'reportId', 'read', 'readBy', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'recipientId', 'title', 'body', 'reportId', 'read', 'readBy', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == notificationId
+        && isValidId(data.recipientId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 500
+        && data.reportId is string && data.reportId.size() <= 64
+        && data.read is bool
+        && data.readBy is list && data.readBy.size() <= 20
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivity(data, activityId) {
+      return data.keys().hasAll(['id', 'type', 'text', 'userName', 'userId', 'createdAt'])
+        && data.keys().hasOnly(['id', 'type', 'text', 'userName', 'userEmail', 'userId', 'createdAt'])
+        && isValidId(data.id)
+        && data.id == activityId
+        && data.type in ['report', 'donation', 'status', 'user', 'login', 'profile', 'reset', 'dispatch', 'email']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 240
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+        && (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 160))
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    // ---------- Connection Check ----------
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // ---------- Admins ----------
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- User Profiles (PII Isolated) ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && (incoming().role == 'user' || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && (incoming().role == existing().role || (isOwner(userId) && existing().role == 'admin' && incoming().role == 'user' && !isAdmin()))
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'district', 'publicName', 'avatar', 'role', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // ---------- Public Directory (No PII) ----------
+    match /publicDirectory/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && resource.data.visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidPublicDirectory(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidPublicDirectory(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['district']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- Civic Reports ----------
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && resource.data.visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+      allow create: if isValidId(reportId)
+        && isVerified()
+        && isValidReport(incoming(), reportId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().demo == false && incoming().status == 'Recibido' && incoming().raised == 0) ||
+          isAdmin()
+        );
+      allow update: if isValidId(reportId)
+        && isVerified()
+        && isValidReport(incoming(), reportId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().demo == existing().demo
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'Resuelto'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['raised', 'updatedAt'])
+            && incoming().raised > existing().raised
+            && incoming().raised <= existing().goal
+          ) ||
+          (
+            existing().ownerId == request.auth.uid
+            && existing().status != 'Resuelto'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reporter', 'publicName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // ---------- Donations ----------
+    match /donations/{donationId} {
+      allow get: if isValidId(donationId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(donationId)
+        && isVerified()
+        && isValidDonation(incoming(), donationId)
+        && exists(/databases/$(database)/documents/reports/$(incoming().reportId))
+        && get(/databases/$(database)/documents/reports/$(incoming().reportId)).data.status != 'Resuelto'
+        && getAfter(/databases/$(database)/documents/reports/$(incoming().reportId)).data.raised
+           == get(/databases/$(database)/documents/reports/$(incoming().reportId)).data.raised + incoming().amount;
+      allow update: if false;
+      allow delete: if isValidId(donationId) && isAdmin();
+    }
+
+    // ---------- BACHECITO 3-Min Dispatches ----------
+    match /dispatches/{dispatchId} {
+      allow get: if isValidId(dispatchId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(dispatchId)
+        && isVerified()
+        && isValidDispatch(incoming(), dispatchId)
+        && incoming().userId == request.auth.uid
+        && incoming().userEmail == request.auth.token.email
+        && incoming().status == 'programado'
+        && incoming().emailDelivery == 'pendiente'
+        && incoming().sentAtMs == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/reports/$(incoming().reportId));
+      allow update: if isValidId(dispatchId)
+        && isVerified()
+        && isValidDispatch(incoming(), dispatchId)
+        && incoming().id == existing().id
+        && incoming().reportId == existing().reportId
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid
+            && existing().status == 'programado'
+            && incoming().status == 'enviado'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'emailDelivery', 'sentAtMs', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(dispatchId) && isAdmin();
+    }
+
+    // ---------- Notifications ----------
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (
+        resource.data.recipientId == request.auth.uid ||
+        (resource.data.recipientId == 'admins' && isAdmin())
+      );
+      allow list: if isSignedIn() && (
+        resource.data.recipientId == request.auth.uid ||
+        (resource.data.recipientId == 'admins' && isAdmin())
+      );
+      allow create: if isValidId(notificationId)
+        && isVerified()
+        && isValidNotification(incoming(), notificationId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().recipientId == request.auth.uid ||
+          incoming().recipientId == 'admins' ||
+          isAdmin()
+        );
+      allow update: if isValidId(notificationId)
+        && isVerified()
+        && isValidNotification(incoming(), notificationId)
+        && incoming().id == existing().id
+        && incoming().recipientId == existing().recipientId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().recipientId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])) ||
+          (existing().recipientId == 'admins' && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['readBy', 'updatedAt']))
+        );
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // ---------- Admin Activity Feed ----------
+    match /activity/{activityId} {
+      allow get: if isValidId(activityId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(activityId)
+        && isVerified()
+        && isValidActivity(incoming(), activityId);
+      allow update: if false;
+      allow delete: if isValidId(activityId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "BACHE — Ciudades que se cuidan",
+  "description": "Plataforma ciudadana ODS 11 para reportar daños en la vía pública en Lima Metropolitana, apoyar reparaciones transparentes y seguir alertas urbanas.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
